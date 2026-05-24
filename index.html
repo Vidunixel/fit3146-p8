@@ -3,212 +3,202 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Sassy Useless Box Eyes</title>
+    <title>Native Sassy Eyes</title>
     <style>
-        /* Reset and ensure the screen is pitch black */
-        body, html {
-            margin: 0; padding: 0;
-            width: 100%; height: 100%;
-            background-color: #000;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-        }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background-color: #000; overflow: hidden; display: flex; flex-direction: column; font-family: sans-serif; }
 
-        /* Connection Button - Hides after connecting */
-        #connect-btn {
-            padding: 20px; font-size: 24px; font-weight: bold;
-            background-color: #333; color: white; border: none;
-            border-radius: 10px; margin: 20px; cursor: pointer;
-            z-index: 10;
-        }
+        #settings-btn { position: fixed; top: 15px; right: 15px; font-size: 30px; background: none; border: none; cursor: pointer; z-index: 100; filter: grayscale(100%) brightness(200%); }
 
-        /* --- POSITIONING THE EYES --- */
-        /* Adjust 'gap' to fit the space between your cardboard cutouts */
-        /* Adjust 'margin-top' to move them up or down the screen */
-        .face {
-            display: flex;
-            justify-content: center;
-            gap: 60px; /* CHANGE THIS to match the physical holes */
-            margin-top: 100px; /* CHANGE THIS for vertical alignment */
-            width: 100%;
-        }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 200; justify-content: center; align-items: center; }
 
-        /* The Eye Container */
-        .eye {
-            width: 140px; height: 140px;
-            background-color: white;
-            border-radius: 50%;
-            position: relative;
-            overflow: hidden;
-            display: flex; justify-content: center; align-items: center;
-            transition: background-color 0.3s ease;
-        }
+        .modal-content { background: #222; padding: 25px; border-radius: 12px; color: white; display: flex; flex-direction: column; gap: 10px; width: 80%; max-width: 300px; max-height: 85vh; overflow-y: auto; }
 
-        /* The Pupil */
-        .pupil {
-            width: 40px; height: 40px;
-            background-color: black;
-            border-radius: 50%;
-            /* The transform transition makes the random looking smooth */
-            transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), width 0.3s, height 0.3s;
-        }
+        .modal-content h3 { margin: 0 0 10px 0; text-align: center; }
+        .modal-content label { font-size: 14px; display: flex; justify-content: space-between; }
+        .modal-content input[type="range"] { width: 100%; margin-bottom: 15px; }
 
-        /* The Eyelid */
-        .eyelid {
-            position: absolute;
-            top: 0; left: -10%;
-            width: 120%; height: 0%;
-            background-color: black;
-            transition: height 0.3s ease, transform 0.3s ease;
-            transform-origin: top;
-        }
+        /* Dual Button Layout */
+        .button-row { display: flex; gap: 10px; margin-top: 5px; }
+        .button-row button { flex: 1; padding: 12px; color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; }
+        #reset-btn { background: #7f8c8d; }
+        #close-modal-btn { background: #e74c3c; }
 
-        /* --- BEHAVIOURAL STATES --- */
+        .face { display: flex; justify-content: center; gap: 60px; margin-top: 100px; width: 100%; }
 
-        /* Blinking Animation (Only runs when idle) */
-        @keyframes blink {
-            0%, 96%, 100% { height: 0%; }
-            98% { height: 100%; }
-        }
-        .idle .eyelid { animation: blink 4s infinite; }
+        .eye { width: 140px; height: 140px; background-color: white; border-radius: 50%; position: relative; overflow: hidden; display: flex; justify-content: center; align-items: center; }
 
-        /* State 2: Suspicious / Hesitation */
-        .suspicious .eyelid {
-            height: 40%;
-            animation: none;
-        }
+        .eyelid-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; -webkit-clip-path: circle(50% at 50% 50%); clip-path: circle(50% at 50% 50%); pointer-events: none; z-index: 5; }
 
-        /* State 4: Tantrum (Mad) */
+        .eyelid { position: absolute; top: -25%; left: -50%; width: 200%; height: 0%; background-color: black; transition: height 0.3s ease, transform 0.3s ease; transform-origin: center top; }
+
+        .pupil { width: 40px; height: 40px; background-color: black; border-radius: 50%; transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1); z-index: 2; }
+
+        @keyframes blink { 0%, 96%, 100% { height: 0%; } 98% { height: 125%; } }
+
+        .idle .eyelid { animation: blink 4s infinite; transform: rotate(0deg); }
+        .suspicious .eyelid { height: 70%; transform: rotate(0deg); animation: none; }
+
         .mad .eye { background-color: #ff3333; }
-        .mad .pupil { width: 20px; height: 20px; } /* Shrink pupils */
-        /* Left eyelid angles down to the right */
-        .mad #left-eye .eyelid {
-            height: 60%; transform: rotate(20deg); animation: none;
-        }
-        /* Right eyelid angles down to the left */
-        .mad #right-eye .eyelid {
-            height: 60%; transform: rotate(-20deg); animation: none;
-        }
+        .mad .pupil { width: 25px; height: 25px; }
+
+        .mad #left-eye .eyelid { height: 55%; transform: rotate(25deg); animation: none; }
+        .mad #right-eye .eyelid { height: 55%; transform: rotate(-25deg); animation: none; }
     </style>
 </head>
 <body>
 
-<button id="connect-btn">Connect to Arduino</button>
+<button id="settings-btn">⚙️</button>
+<div id="settings-modal" class="modal">
+    <div class="modal-content" id="modal-content">
+        <h3>Eye Calibration</h3>
+
+        <label>Vertical Position (Y): <span id="y-val">0</span></label>
+        <input type="range" id="y-slider" min="-200" max="200" value="0">
+
+        <label>Horizontal Position (X): <span id="x-val">0</span></label>
+        <input type="range" id="x-slider" min="-200" max="200" value="0">
+
+        <label>Eye Distance (Gap): <span id="gap-val">60</span></label>
+        <input type="range" id="gap-slider" min="10" max="200" value="60">
+
+        <div class="button-row">
+            <button id="reset-btn">Reset</button>
+            <button id="close-modal-btn">Save & Close</button>
+        </div>
+    </div>
+</div>
 
 <div class="face idle" id="face">
     <div class="eye" id="left-eye">
-        <div class="eyelid"></div>
+        <div class="eyelid-container"><div class="eyelid"></div></div>
         <div class="pupil"></div>
     </div>
     <div class="eye" id="right-eye">
-        <div class="eyelid"></div>
+        <div class="eyelid-container"><div class="eyelid"></div></div>
         <div class="pupil"></div>
     </div>
 </div>
 
 <script>
-  const connectBtn = document.getElementById('connect-btn');
   const face = document.getElementById('face');
-
   let idleTimeout;
   let roamInterval;
 
-  // --- EYE MOVEMENT LOGIC ---
+  // Configuration & elements
+  const settingsModal = document.getElementById('settings-modal');
 
+  const sliders = { x: document.getElementById('x-slider'), y: document.getElementById('y-slider'), gap: document.getElementById('gap-slider') };
+  const vals = { x: document.getElementById('x-val'), y: document.getElementById('y-val'), gap: document.getElementById('gap-val') };
+
+  let eyeConfig = { x: 0, y: 0, gap: 60 };
+
+  // UI update function
+  function applyEyeConfig() {
+    face.style.transform = `translate(${eyeConfig.x}px, ${eyeConfig.y}px)`;
+    face.style.gap = `${eyeConfig.gap}px`;
+
+    Object.keys(sliders).forEach(key => {
+      sliders[key].value = eyeConfig[key];
+      vals[key].textContent = eyeConfig[key];
+    });
+  }
+
+  // Modal interactions
+  const openSettings = (e) => { e.preventDefault(); settingsModal.style.display = 'flex'; };
+  document.getElementById('settings-btn').addEventListener('click', openSettings);
+  document.getElementById('settings-btn').addEventListener('touchstart', openSettings);
+
+  const closeSettings = (e) => {
+    if (e) e.preventDefault();
+    settingsModal.style.display = 'none';
+    if (typeof window.AppInventor !== 'undefined') {
+      window.AppInventor.setWebViewString("SAVE:" + JSON.stringify(eyeConfig));
+    }
+  };
+
+  document.getElementById('close-modal-btn').addEventListener('click', closeSettings);
+  document.getElementById('close-modal-btn').addEventListener('touchstart', closeSettings);
+
+  settingsModal.addEventListener('click', (e) => {
+    if (e.target === settingsModal) {
+      closeSettings(e);
+    }
+  });
+
+  const resetSettings = (e) => {
+    e.preventDefault();
+    eyeConfig = { x: 0, y: 0, gap: 60 };
+    applyEyeConfig();
+  };
+  document.getElementById('reset-btn').addEventListener('click', resetSettings);
+  document.getElementById('reset-btn').addEventListener('touchstart', resetSettings);
+
+  ['x', 'y', 'gap'].forEach(key => {
+    sliders[key].addEventListener('input', (e) => {
+      eyeConfig[key] = parseInt(e.target.value);
+      applyEyeConfig();
+    });
+  });
+
+  // App Inventor communication
+  setInterval(() => {
+    if (typeof window.AppInventor !== 'undefined') {
+      const newData = window.AppInventor.getWebViewString();
+      if (newData && newData !== "") {
+
+        if (newData.includes("SAVE:")) {
+          try {
+            const loaded = JSON.parse(newData.substring(newData.indexOf("{")));
+            if (loaded.gap !== undefined) {
+              eyeConfig = loaded;
+              applyEyeConfig();
+            }
+          } catch(e) {}
+        } else {
+          if (newData.includes("STATE_")) updateEyes(newData);
+        }
+        window.AppInventor.setWebViewString("");
+      }
+    }
+  }, 50);
+
+  // Eye movement logic
   function setPupilPosition(x, y) {
-    const pupils = document.querySelectorAll('.pupil');
-    pupils.forEach(pupil => {
+    document.querySelectorAll('.pupil').forEach(pupil => {
       pupil.style.transform = `translate(${x}px, ${y}px)`;
     });
   }
 
   function startRoaming() {
     if (roamInterval) clearInterval(roamInterval);
-
     roamInterval = setInterval(() => {
-      // Only dart eyes around if the box is currently resting
       if (face.classList.contains('idle')) {
-        // Generate random coordinates within a small radius
-        const randomX = Math.floor(Math.random() * 40) - 20; // -20px to +20px
-        const randomY = Math.floor(Math.random() * 20) - 10; // -10px to +10px
-        setPupilPosition(randomX, randomY);
+        setPupilPosition(Math.floor(Math.random() * 40) - 20, Math.floor(Math.random() * 20) - 10);
       }
-    }, 1500); // Change direction every 1.5 seconds
+    }, 1500);
   }
-
-  // Start the roaming behaviour immediately
-  startRoaming();
-
-
-  // --- USB SERIAL CONNECTION ---
-
-  connectBtn.addEventListener('click', async () => {
-    try {
-      const port = await navigator.serial.requestPort();
-      await port.open({ baudRate: 9600 });
-      connectBtn.style.display = 'none';
-
-      const textDecoder = new TextDecoderStream();
-      const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
-      const reader = textDecoder.readable.getReader();
-
-      let incomingBuffer = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        incomingBuffer += value;
-        const lines = incomingBuffer.split('\n');
-        incomingBuffer = lines.pop();
-
-        for (const line of lines) {
-          const command = line.trim();
-          updateEyes(command);
-        }
-      }
-    } catch (error) {
-      console.error("Connection failed:", error);
-      alert("Failed to connect. Ensure OTG is working and grant permission.");
-    }
-  });
-
-  // --- STATE MANAGEMENT ---
+  startRoaming(); // Start the loop immediately on boot
 
   function updateEyes(command) {
-    // Clear existing state and reset any pending timeouts
     face.className = 'face';
     clearTimeout(idleTimeout);
 
-    let activeTime = 2000; // Default fallback time
-
-    // Immediately snap both pupils 40px to the right (towards the switch)
+    // Pupils snap hard toward the switch
     setPupilPosition(40, 0);
 
-    // Apply the correct CSS classes and set the physical timer based on your C++ delays
-    if (command === "STATE_1") {
-      face.classList.add('active'); // Eyes stay wide open
-      activeTime = 1500;
-    } else if (command === "STATE_2") {
-      face.classList.add('suspicious');
-      activeTime = 4500;
-    } else if (command === "STATE_3") {
-      face.classList.add('active');
-      activeTime = 2000;
-    } else if (command === "STATE_4") {
-      face.classList.add('mad');
-      activeTime = 3000;
-    } else {
-      face.classList.add('idle');
-    }
+    if (command.includes("STATE_1")) { face.classList.add('active'); }
+    else if (command.includes("STATE_2")) { face.classList.add('suspicious'); }
+    else if (command.includes("STATE_4")) { face.classList.add('mad'); }
+    else { face.classList.add('idle'); }
 
-    // Automatically return to the idle state once the arm finishes moving
     idleTimeout = setTimeout(() => {
       face.className = 'face idle';
-      setPupilPosition(0, 0); // Re-center so the roaming interval can take over seamlessly
-    }, activeTime);
+      setPupilPosition(0, 0); // Re-center the pupils so the roaming timer can take over seamlessly
+    }, 3000);
   }
+
+  // Initial UI setup on load
+  applyEyeConfig();
 </script>
 </body>
 </html>
