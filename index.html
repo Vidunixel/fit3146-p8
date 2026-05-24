@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sassy Useless Box Eyes</title>
+    <style>
+        /* Reset and ensure the screen is pitch black */
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background-color: #000;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Connection Button - Hides after connecting */
+        #connect-btn {
+            padding: 20px; font-size: 24px; font-weight: bold;
+            background-color: #333; color: white; border: none;
+            border-radius: 10px; margin: 20px; cursor: pointer;
+            z-index: 10;
+        }
+
+        /* --- POSITIONING THE EYES --- */
+        /* Adjust 'gap' to fit the space between your cardboard cutouts */
+        /* Adjust 'margin-top' to move them up or down the screen */
+        .face {
+            display: flex;
+            justify-content: center;
+            gap: 60px; /* CHANGE THIS to match the physical holes */
+            margin-top: 100px; /* CHANGE THIS for vertical alignment */
+            width: 100%;
+        }
+
+        /* The Eye Container */
+        .eye {
+            width: 140px; height: 140px;
+            background-color: white;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            transition: background-color 0.3s ease;
+        }
+
+        /* The Pupil */
+        .pupil {
+            width: 40px; height: 40px;
+            background-color: black;
+            border-radius: 50%;
+            /* The transform transition makes the random looking smooth */
+            transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), width 0.3s, height 0.3s;
+        }
+
+        /* The Eyelid */
+        .eyelid {
+            position: absolute;
+            top: 0; left: -10%;
+            width: 120%; height: 0%;
+            background-color: black;
+            transition: height 0.3s ease, transform 0.3s ease;
+            transform-origin: top;
+        }
+
+        /* --- BEHAVIOURAL STATES --- */
+
+        /* Blinking Animation (Only runs when idle) */
+        @keyframes blink {
+            0%, 96%, 100% { height: 0%; }
+            98% { height: 100%; }
+        }
+        .idle .eyelid { animation: blink 4s infinite; }
+
+        /* State 2: Suspicious / Hesitation */
+        .suspicious .eyelid {
+            height: 40%;
+            animation: none;
+        }
+
+        /* State 4: Tantrum (Mad) */
+        .mad .eye { background-color: #ff3333; }
+        .mad .pupil { width: 20px; height: 20px; } /* Shrink pupils */
+        /* Left eyelid angles down to the right */
+        .mad #left-eye .eyelid {
+            height: 60%; transform: rotate(20deg); animation: none;
+        }
+        /* Right eyelid angles down to the left */
+        .mad #right-eye .eyelid {
+            height: 60%; transform: rotate(-20deg); animation: none;
+        }
+    </style>
+</head>
+<body>
+
+<button id="connect-btn">Connect to Arduino</button>
+
+<div class="face idle" id="face">
+    <div class="eye" id="left-eye">
+        <div class="eyelid"></div>
+        <div class="pupil"></div>
+    </div>
+    <div class="eye" id="right-eye">
+        <div class="eyelid"></div>
+        <div class="pupil"></div>
+    </div>
+</div>
+
+<script>
+  const connectBtn = document.getElementById('connect-btn');
+  const face = document.getElementById('face');
+
+  let idleTimeout;
+  let roamInterval;
+
+  // --- EYE MOVEMENT LOGIC ---
+
+  function setPupilPosition(x, y) {
+    const pupils = document.querySelectorAll('.pupil');
+    pupils.forEach(pupil => {
+      pupil.style.transform = `translate(${x}px, ${y}px)`;
+    });
+  }
+
+  function startRoaming() {
+    if (roamInterval) clearInterval(roamInterval);
+
+    roamInterval = setInterval(() => {
+      // Only dart eyes around if the box is currently resting
+      if (face.classList.contains('idle')) {
+        // Generate random coordinates within a small radius
+        const randomX = Math.floor(Math.random() * 40) - 20; // -20px to +20px
+        const randomY = Math.floor(Math.random() * 20) - 10; // -10px to +10px
+        setPupilPosition(randomX, randomY);
+      }
+    }, 1500); // Change direction every 1.5 seconds
+  }
+
+  // Start the roaming behaviour immediately
+  startRoaming();
+
+
+  // --- USB SERIAL CONNECTION ---
+
+  connectBtn.addEventListener('click', async () => {
+    try {
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 9600 });
+      connectBtn.style.display = 'none';
+
+      const textDecoder = new TextDecoderStream();
+      const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+      const reader = textDecoder.readable.getReader();
+
+      let incomingBuffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        incomingBuffer += value;
+        const lines = incomingBuffer.split('\n');
+        incomingBuffer = lines.pop();
+
+        for (const line of lines) {
+          const command = line.trim();
+          updateEyes(command);
+        }
+      }
+    } catch (error) {
+      console.error("Connection failed:", error);
+      alert("Failed to connect. Ensure OTG is working and grant permission.");
+    }
+  });
+
+  // --- STATE MANAGEMENT ---
+
+  function updateEyes(command) {
+    // Clear existing state and reset any pending timeouts
+    face.className = 'face';
+    clearTimeout(idleTimeout);
+
+    let activeTime = 2000; // Default fallback time
+
+    // Immediately snap both pupils 40px to the right (towards the switch)
+    setPupilPosition(40, 0);
+
+    // Apply the correct CSS classes and set the physical timer based on your C++ delays
+    if (command === "STATE_1") {
+      face.classList.add('active'); // Eyes stay wide open
+      activeTime = 1500;
+    } else if (command === "STATE_2") {
+      face.classList.add('suspicious');
+      activeTime = 4500;
+    } else if (command === "STATE_3") {
+      face.classList.add('active');
+      activeTime = 2000;
+    } else if (command === "STATE_4") {
+      face.classList.add('mad');
+      activeTime = 3000;
+    } else {
+      face.classList.add('idle');
+    }
+
+    // Automatically return to the idle state once the arm finishes moving
+    idleTimeout = setTimeout(() => {
+      face.className = 'face idle';
+      setPupilPosition(0, 0); // Re-center so the roaming interval can take over seamlessly
+    }, activeTime);
+  }
+</script>
+</body>
+</html>
